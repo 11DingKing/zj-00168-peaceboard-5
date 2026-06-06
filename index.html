@@ -5,7 +5,23 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>综治中心运行成效大屏</title>
     <link rel="stylesheet" href="css/style.css">
-    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <script>
+        window.echartsLoadFailed = false;
+        function echartsFallback() {
+            if (typeof echarts === 'undefined') {
+                window.echartsLoadFailed = true;
+                console.warn('ECharts CDN 加载失败，尝试加载本地版本...');
+                var script = document.createElement('script');
+                script.src = 'js/lib/echarts.min.js';
+                script.onerror = function() {
+                    window.echartsLoadFailed = true;
+                    console.error('ECharts 本地版本也加载失败，图表将无法显示');
+                };
+                document.head.appendChild(script);
+            }
+        }
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js" onerror="echartsFallback()"></script>
 </head>
 <body>
     <div class="dashboard-container">
