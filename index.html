@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>综治中心运行成效大屏</title>
+    <link rel="stylesheet" href="css/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+</head>
+<body>
+    <div class="dashboard-container">
+        <header class="dashboard-header">
+            <div class="header-title">
+                <h1>综治中心运行成效大屏</h1>
+                <div class="header-subtitle">COMPREHENSIVE GOVERNANCE CENTER DASHBOARD</div>
+            </div>
+            <div class="header-controls">
+                <div class="time-switch">
+                    <button class="time-btn active" data-period="year">近一年</button>
+                    <button class="time-btn" data-period="month">近一月</button>
+                </div>
+                <div class="current-time" id="currentTime"></div>
+            </div>
+        </header>
+
+        <div class="marquee-container">
+            <div class="marquee-track" id="marqueeTrack">
+                <div class="marquee-item">
+                    <span class="marquee-label">受理诉求总件数</span>
+                    <span class="marquee-value marquee-totalCases">0</span>
+                    <span class="marquee-unit">件</span>
+                </div>
+                <div class="marquee-item">
+                    <span class="marquee-label">矛盾纠纷化解率</span>
+                    <span class="marquee-value marquee-resolveRate">0</span>
+                    <span class="marquee-unit">%</span>
+                </div>
+                <div class="marquee-item">
+                    <span class="marquee-label">跨部门协同事项数</span>
+                    <span class="marquee-value marquee-crossDept">0</span>
+                    <span class="marquee-unit">件</span>
+                </div>
+                <div class="marquee-item">
+                    <span class="marquee-label">群众满意度</span>
+                    <span class="marquee-value marquee-satisfaction">0</span>
+                    <span class="marquee-unit">%</span>
+                </div>
+            </div>
+        </div>
+
+        <main class="dashboard-main">
+            <section class="main-left">
+                <div class="panel">
+                    <div class="panel-header">
+                        <h3>诉求类型分布</h3>
+                        <div class="panel-switch">
+                            <span class="switch-dot active" data-chart="rose"></span>
+                            <span class="switch-dot" data-chart="ranking"></span>
+                        </div>
+                    </div>
+                    <div class="panel-body">
+                        <div class="chart-container active" id="roseChart"></div>
+                        <div class="chart-container" id="rankingChart"></div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="main-right">
+                <div class="panel">
+                    <div class="panel-header">
+                        <h3>受理与化解趋势</h3>
+                    </div>
+                    <div class="panel-body">
+                        <div class="chart-container active" id="trendChart"></div>
+                    </div>
+                </div>
+                <div class="panel">
+                    <div class="panel-header">
+                        <h3>事项办结时长分布</h3>
+                    </div>
+                    <div class="panel-body">
+                        <div class="chart-container active" id="durationChart"></div>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <div class="case-marquee">
+            <div class="case-label">典型案例</div>
+            <div class="case-track-container">
+                <div class="case-track" id="caseTrack"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="drill-modal" id="drillModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="modalTitle">区县纠纷化解明细</h2>
+                <button class="modal-close" id="modalClose">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="modal-summary">
+                    <div class="summary-item">
+                        <span class="summary-label">累计受理</span>
+                        <span class="summary-value" id="summaryTotal">0</span>
+                        <span class="summary-unit">件</span>
+                    </div>
+                    <div class="summary-item">
+                        <span class="summary-label">已化解</span>
+                        <span class="summary-value" id="summaryResolved">0</span>
+                        <span class="summary-unit">件</span>
+                    </div>
+                    <div class="summary-item">
+                        <span class="summary-label">化解率</span>
+                        <span class="summary-value" id="summaryRate">0</span>
+                        <span class="summary-unit">%</span>
+                    </div>
+                    <div class="summary-item">
+                        <span class="summary-label">平均办结时长</span>
+                        <span class="summary-value" id="summaryDuration">0</span>
+                        <span class="summary-unit">天</span>
+                    </div>
+                </div>
+                <div class="modal-charts">
+                    <div class="modal-chart">
+                        <h4>纠纷类型分布</h4>
+                        <div class="chart-container" id="drillTypeChart"></div>
+                    </div>
+                    <div class="modal-chart">
+                        <h4>月度化解趋势</h4>
+                        <div class="chart-container" id="drillTrendChart"></div>
+                    </div>
+                </div>
+                <div class="modal-list">
+                    <h4>近期纠纷化解清单</h4>
+                    <div class="list-table">
+                        <div class="list-header">
+                            <span>编号</span>
+                            <span>类型</span>
+                            <span>受理时间</span>
+                            <span>办结时间</span>
+                            <span>状态</span>
+                            <span>责任人</span>
+                        </div>
+                        <div class="list-body" id="listBody"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/data-generator.js"></script>
+    <script src="js/charts.js"></script>
+    <script src="js/app.js"></script>
+</body>
+</html>
