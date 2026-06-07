@@ -287,9 +287,16 @@ const DashboardApp = {
         });
       }
 
+      let windowResizeTimer = null;
       window.addEventListener("resize", () => {
         try {
-          ChartManager.resizeAll();
+          if (windowResizeTimer) {
+            clearTimeout(windowResizeTimer);
+          }
+          windowResizeTimer = setTimeout(() => {
+            ChartManager.resizeAll();
+            windowResizeTimer = null;
+          }, 100);
         } catch (err) {
           console.warn("窗口大小调整失败:", err);
         }
@@ -366,10 +373,16 @@ const DashboardApp = {
         dot.classList.toggle("active", dot.dataset.chart === chartName);
       });
 
-      const chart = ChartManager.get(`${chartName}Chart`);
-      if (chart && chart.resize) {
-        chart.resize();
+      const chartId = `${chartName}Chart`;
+      if (chartName === "rose") {
+        this.renderRoseChart();
+      } else if (chartName === "ranking") {
+        this.renderRankingChart();
       }
+
+      setTimeout(() => {
+        ChartManager.safeResize(chartId);
+      }, 50);
     } catch (e) {
       console.error("切换左侧图表失败:", e);
     }
@@ -391,10 +404,16 @@ const DashboardApp = {
         dot.classList.toggle("active", dot.dataset.chart === chartName);
       });
 
-      const chart = ChartManager.get(`${chartName}Chart`);
-      if (chart && chart.resize) {
-        chart.resize();
+      const chartId = `${chartName}Chart`;
+      if (chartName === "duration") {
+        this.renderDurationChart();
+      } else if (chartName === "resolution") {
+        this.renderResolutionChart();
       }
+
+      setTimeout(() => {
+        ChartManager.safeResize(chartId);
+      }, 50);
     } catch (e) {
       console.error("切换右侧图表失败:", e);
     }
@@ -471,9 +490,21 @@ const DashboardApp = {
       this.renderDurationChart();
       this.renderResolutionChart();
       this.renderCaseMarquee();
-      setTimeout(() => {
-        ChartManager.resizeAll();
-      }, 100);
+
+      const activeCharts = [
+        `${this.currentChart}Chart`,
+        "trendChart",
+        `${this.currentBottomChart}Chart`,
+      ];
+
+      requestAnimationFrame(() => {
+        activeCharts.forEach((id) => {
+          ChartManager.safeResize(id);
+        });
+        setTimeout(() => {
+          ChartManager.resizeAll();
+        }, 100);
+      });
     } catch (e) {
       console.error("渲染失败:", e);
     }
@@ -681,16 +712,8 @@ const DashboardApp = {
         drillModal.classList.remove("active");
       }
 
-      const typeChart = ChartManager.get("drillTypeChart");
-      if (typeChart && typeChart.dispose) {
-        typeChart.dispose();
-        delete ChartManager.charts["drillTypeChart"];
-      }
-      const trendChart = ChartManager.get("drillTrendChart");
-      if (trendChart && trendChart.dispose) {
-        trendChart.dispose();
-        delete ChartManager.charts["drillTrendChart"];
-      }
+      ChartManager.dispose("drillTypeChart");
+      ChartManager.dispose("drillTrendChart");
     } catch (e) {
       console.error("关闭下钻弹窗失败:", e);
     }

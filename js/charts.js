@@ -1,5 +1,7 @@
 const ChartManager = {
   charts: {},
+  resizeObservers: {},
+  pendingResize: null,
   echartsAvailable: false,
   colors: {
     primary: "#ff923c",
@@ -31,13 +33,34 @@ const ChartManager = {
     if (!this.checkECharts()) return null;
     const dom = document.getElementById(id);
     if (!dom) return null;
+
+    if (this.charts[id]) {
+      try {
+        this.charts[id].dispose();
+      } catch (e) {
+        console.warn(`销毁旧图表 ${id} 失败:`, e);
+      }
+      this.charts[id] = null;
+    }
+
+    if (this.resizeObservers[id]) {
+      try {
+        this.resizeObservers[id].disconnect();
+      } catch (e) {
+        console.warn(`移除旧 ResizeObserver ${id} 失败:`, e);
+      }
+      this.resizeObservers[id] = null;
+    }
+
     try {
       const chart = echarts.init(dom);
       this.charts[id] = chart;
 
-      window.addEventListener("resize", () => {
-        if (chart && chart.resize) chart.resize();
+      const observer = new ResizeObserver(() => {
+        this.safeResize(id);
       });
+      observer.observe(dom);
+      this.resizeObservers[id] = observer;
 
       return chart;
     } catch (e) {
@@ -50,16 +73,57 @@ const ChartManager = {
     return this.charts[id] || null;
   },
 
-  resizeAll() {
-    if (!this.checkECharts()) return;
-    Object.values(this.charts).forEach((chart) => {
-      if (chart && chart.resize) {
-        try {
-          chart.resize();
-        } catch (e) {
-          console.warn("调整图表大小失败:", e);
+  safeResize(id) {
+    const chart = this.charts[id];
+    if (!chart || !chart.resize) return;
+
+    try {
+      const dom = document.getElementById(id);
+      if (dom) {
+        const width = dom.clientWidth;
+        const height = dom.clientHeight;
+        if (width === 0 || height === 0) {
+          return;
         }
       }
+    } catch (e) {}
+
+    if (this.pendingResize) {
+      cancelAnimationFrame(this.pendingResize);
+    }
+    this.pendingResize = requestAnimationFrame(() => {
+      try {
+        chart.resize();
+      } catch (e) {
+        console.warn(`调整图表 ${id} 大小失败:`, e);
+      }
+      this.pendingResize = null;
+    });
+  },
+
+  dispose(id) {
+    if (this.charts[id]) {
+      try {
+        this.charts[id].dispose();
+      } catch (e) {
+        console.warn(`销毁图表 ${id} 失败:`, e);
+      }
+      delete this.charts[id];
+    }
+    if (this.resizeObservers[id]) {
+      try {
+        this.resizeObservers[id].disconnect();
+      } catch (e) {
+        console.warn(`移除 ResizeObserver ${id} 失败:`, e);
+      }
+      delete this.resizeObservers[id];
+    }
+  },
+
+  resizeAll() {
+    if (!this.checkECharts()) return;
+    Object.keys(this.charts).forEach((id) => {
+      this.safeResize(id);
     });
   },
 
