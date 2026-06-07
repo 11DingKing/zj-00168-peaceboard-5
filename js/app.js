@@ -1,3 +1,219 @@
+const ChartGroups = {
+  left: {
+    charts: ["rose", "ranking"],
+    container: ".main-left",
+    current: "rose",
+  },
+  right: {
+    charts: ["duration", "resolution"],
+    container: ".main-right",
+    current: "duration",
+  },
+};
+
+const InteractionManager = {
+  carouselTimer: null,
+  carouselInterval: 8000,
+
+  switchChart(groupName, chartName) {
+    const group = ChartGroups[groupName];
+    if (!group) return;
+
+    group.current = chartName;
+
+    group.charts.forEach((name) => {
+      const el = document.getElementById(`${name}Chart`);
+      if (el) {
+        el.classList.toggle("active", name === chartName);
+      }
+    });
+
+    document.querySelectorAll(`${group.container} .switch-dot`).forEach((dot) => {
+      dot.classList.toggle("active", dot.dataset.chart === chartName);
+    });
+
+    DashboardApp.renderChart(chartName);
+
+    setTimeout(() => {
+      ChartManager.safeResize(`${chartName}Chart`);
+    }, 50);
+  },
+
+  getNextChart(groupName) {
+    const group = ChartGroups[groupName];
+    if (!group) return null;
+    const currentIndex = group.charts.indexOf(group.current);
+    const nextIndex = (currentIndex + 1) % group.charts.length;
+    return group.charts[nextIndex];
+  },
+
+  startCarousel() {
+    this.stopCarousel();
+    this.carouselTimer = setInterval(() => {
+      try {
+        const leftNext = this.getNextChart("left");
+        const rightNext = this.getNextChart("right");
+        if (leftNext) this.switchChart("left", leftNext);
+        if (rightNext) this.switchChart("right", rightNext);
+      } catch (err) {
+        console.error("轮播切换失败:", err);
+      }
+    }, this.carouselInterval);
+  },
+
+  stopCarousel() {
+    if (this.carouselTimer) {
+      clearInterval(this.carouselTimer);
+      this.carouselTimer = null;
+    }
+  },
+
+  resetCarousel() {
+    this.stopCarousel();
+    this.startCarousel();
+  },
+
+  bindSwitchEvents() {
+    Object.keys(ChartGroups).forEach((groupName) => {
+      const group = ChartGroups[groupName];
+      document.querySelectorAll(`${group.container} .switch-dot`).forEach((dot) => {
+        dot.addEventListener("click", (e) => {
+          try {
+            const chart = e.target.dataset.chart;
+            this.switchChart(groupName, chart);
+            this.resetCarousel();
+          } catch (err) {
+            console.error(`${groupName}图表切换按钮点击事件失败:`, err);
+          }
+        });
+      });
+    });
+  },
+};
+
+const DrillModalManager = {
+  init() {
+    const modalClose = document.getElementById("modalClose");
+    if (modalClose) {
+      modalClose.addEventListener("click", () => this.close());
+    }
+
+    const drillModal = document.getElementById("drillModal");
+    if (drillModal) {
+      drillModal.addEventListener("click", (e) => {
+        if (e.target.id === "drillModal") this.close();
+      });
+    }
+  },
+
+  open(districtName) {
+    try {
+      if (!DashboardApp.currentData || !DashboardApp.currentData.districts) return;
+
+      const districtData = DashboardApp.currentData.districts.find(
+        (d) => d.name === districtName,
+      );
+      if (!districtData) return;
+
+      const modalTitle = document.getElementById("modalTitle");
+      if (modalTitle) {
+        modalTitle.textContent = `${districtName} - 纠纷化解明细`;
+      }
+
+      DashboardApp.animateNumber(
+        document.getElementById("summaryTotal"),
+        districtData.total || 0,
+        1500,
+      );
+      DashboardApp.animateNumber(
+        document.getElementById("summaryResolved"),
+        districtData.resolved || 0,
+        1500,
+      );
+      DashboardApp.animateNumber(
+        document.getElementById("summaryRate"),
+        districtData.resolveRate || 0,
+        1200,
+        1,
+      );
+      DashboardApp.animateNumber(
+        document.getElementById("summaryDuration"),
+        districtData.avgDuration || 0,
+        1200,
+        1,
+      );
+
+      setTimeout(() => {
+        try {
+          ChartRegistry.render("drillType", districtData.typeStats, "drillTypeChart");
+          ChartRegistry.render("drillTrend", districtData.monthStats, "drillTrendChart");
+        } catch (err) {
+          console.error("初始化下钻图表失败:", err);
+        }
+      }, 100);
+
+      this.renderCaseList(districtData.cases);
+
+      const drillModal = document.getElementById("drillModal");
+      if (drillModal) {
+        drillModal.classList.add("active");
+      }
+    } catch (e) {
+      console.error("打开下钻弹窗失败:", e);
+    }
+  },
+
+  close() {
+    try {
+      const drillModal = document.getElementById("drillModal");
+      if (drillModal) {
+        drillModal.classList.remove("active");
+      }
+
+      ChartManager.dispose("drillTypeChart");
+      ChartManager.dispose("drillTrendChart");
+    } catch (e) {
+      console.error("关闭下钻弹窗失败:", e);
+    }
+  },
+
+  renderCaseList(cases) {
+    try {
+      const listBody = document.getElementById("listBody");
+      if (!listBody) return;
+
+      const safeCases = Array.isArray(cases) ? cases : [];
+      const recentCases = safeCases.slice(0, 20);
+
+      let html = "";
+      recentCases.forEach((c) => {
+        if (!c) return;
+        const statusClass =
+          c.status === "已化解"
+            ? "status-resolved"
+            : c.status === "处理中"
+              ? "status-processing"
+              : "status-pending";
+
+        html += `
+                <div class="list-row">
+                    <span>${c.id || ""}</span>
+                    <span>${c.type || ""}</span>
+                    <span>${c.acceptDate || ""}</span>
+                    <span>${c.finishDate || ""}</span>
+                    <span class="${statusClass}">${c.status || ""}</span>
+                    <span>${c.person || ""}</span>
+                </div>
+            `;
+      });
+
+      listBody.innerHTML = html;
+    } catch (e) {
+      console.error("渲染案例列表失败:", e);
+    }
+  },
+};
+
 const DashboardApp = {
   STORAGE_KEY: "peaceboard_data",
   currentPeriod: "year",
@@ -5,9 +221,6 @@ const DashboardApp = {
   allData: null,
   currentData: null,
   summary: null,
-  carouselTimer: null,
-  currentChart: "rose",
-  currentBottomChart: "duration",
   initAttempts: 0,
   maxInitAttempts: 50,
 
@@ -38,7 +251,7 @@ const DashboardApp = {
       this.loadData();
       this.bindEvents();
       this.startTimeUpdate();
-      this.startCarousel();
+      InteractionManager.startCarousel();
       console.log("大屏初始化完成");
     } catch (e) {
       console.error("大屏初始化失败:", e);
@@ -189,11 +402,12 @@ const DashboardApp = {
 
   initCharts() {
     try {
-      ChartManager.init("roseChart");
-      ChartManager.init("rankingChart");
-      ChartManager.init("trendChart");
-      ChartManager.init("durationChart");
-      ChartManager.init("resolutionChart");
+      const allChartIds = [
+        ...ChartGroups.left.charts.map((c) => `${c}Chart`),
+        "trendChart",
+        ...ChartGroups.right.charts.map((c) => `${c}Chart`),
+      ];
+      allChartIds.forEach((id) => ChartManager.init(id));
     } catch (e) {
       console.error("初始化图表失败:", e);
     }
@@ -226,45 +440,8 @@ const DashboardApp = {
         });
       });
 
-      document.querySelectorAll(".main-left .switch-dot").forEach((dot) => {
-        dot.addEventListener("click", (e) => {
-          try {
-            const chart = e.target.dataset.chart;
-            this.switchLeftChart(chart);
-            this.resetCarousel();
-          } catch (err) {
-            console.error("左侧图表切换按钮点击事件失败:", err);
-          }
-        });
-      });
-
-      document.querySelectorAll(".main-right .switch-dot").forEach((dot) => {
-        dot.addEventListener("click", (e) => {
-          try {
-            const chart = e.target.dataset.chart;
-            this.switchRightChart(chart);
-            this.resetCarousel();
-          } catch (err) {
-            console.error("右侧图表切换按钮点击事件失败:", err);
-          }
-        });
-      });
-
-      const modalClose = document.getElementById("modalClose");
-      if (modalClose) {
-        modalClose.addEventListener("click", () => {
-          this.closeDrillModal();
-        });
-      }
-
-      const drillModal = document.getElementById("drillModal");
-      if (drillModal) {
-        drillModal.addEventListener("click", (e) => {
-          if (e.target.id === "drillModal") {
-            this.closeDrillModal();
-          }
-        });
-      }
+      InteractionManager.bindSwitchEvents();
+      DrillModalManager.init();
 
       const rankingChart = ChartManager.get("rankingChart");
       if (rankingChart) {
@@ -278,7 +455,7 @@ const DashboardApp = {
               const districtData =
                 this.summary.districtRanking[params.dataIndex];
               if (districtData) {
-                this.openDrillModal(districtData.name);
+                DrillModalManager.open(districtData.name);
               }
             }
           } catch (err) {
@@ -322,101 +499,6 @@ const DashboardApp = {
     };
     updateTime();
     setInterval(updateTime, 1000);
-  },
-
-  startCarousel() {
-    try {
-      if (this.carouselTimer) {
-        clearInterval(this.carouselTimer);
-      }
-      this.carouselTimer = setInterval(() => {
-        try {
-          const leftNext = this.currentChart === "rose" ? "ranking" : "rose";
-          const rightNext =
-            this.currentBottomChart === "duration" ? "resolution" : "duration";
-          this.switchLeftChart(leftNext);
-          this.switchRightChart(rightNext);
-        } catch (err) {
-          console.error("轮播切换失败:", err);
-        }
-      }, 8000);
-    } catch (e) {
-      console.error("启动轮播失败:", e);
-    }
-  },
-
-  resetCarousel() {
-    try {
-      if (this.carouselTimer) {
-        clearInterval(this.carouselTimer);
-        this.carouselTimer = null;
-      }
-      this.startCarousel();
-    } catch (e) {
-      console.error("重置轮播失败:", e);
-    }
-  },
-
-  switchLeftChart(chartName) {
-    try {
-      this.currentChart = chartName;
-
-      const roseChart = document.getElementById("roseChart");
-      const rankingChart = document.getElementById("rankingChart");
-      const targetChart = document.getElementById(`${chartName}Chart`);
-
-      if (roseChart) roseChart.classList.remove("active");
-      if (rankingChart) rankingChart.classList.remove("active");
-      if (targetChart) targetChart.classList.add("active");
-
-      document.querySelectorAll(".main-left .switch-dot").forEach((dot) => {
-        dot.classList.toggle("active", dot.dataset.chart === chartName);
-      });
-
-      const chartId = `${chartName}Chart`;
-      if (chartName === "rose") {
-        this.renderRoseChart();
-      } else if (chartName === "ranking") {
-        this.renderRankingChart();
-      }
-
-      setTimeout(() => {
-        ChartManager.safeResize(chartId);
-      }, 50);
-    } catch (e) {
-      console.error("切换左侧图表失败:", e);
-    }
-  },
-
-  switchRightChart(chartName) {
-    try {
-      this.currentBottomChart = chartName;
-
-      const durationChart = document.getElementById("durationChart");
-      const resolutionChart = document.getElementById("resolutionChart");
-      const targetChart = document.getElementById(`${chartName}Chart`);
-
-      if (durationChart) durationChart.classList.remove("active");
-      if (resolutionChart) resolutionChart.classList.remove("active");
-      if (targetChart) targetChart.classList.add("active");
-
-      document.querySelectorAll(".main-right .switch-dot").forEach((dot) => {
-        dot.classList.toggle("active", dot.dataset.chart === chartName);
-      });
-
-      const chartId = `${chartName}Chart`;
-      if (chartName === "duration") {
-        this.renderDurationChart();
-      } else if (chartName === "resolution") {
-        this.renderResolutionChart();
-      }
-
-      setTimeout(() => {
-        ChartManager.safeResize(chartId);
-      }, 50);
-    } catch (e) {
-      console.error("切换右侧图表失败:", e);
-    }
   },
 
   duplicateMarqueeItems() {
@@ -477,6 +559,28 @@ const DashboardApp = {
     }
   },
 
+  renderChart(chartKey) {
+    try {
+      if (!this.summary) return;
+      const def = ChartRegistry.get(chartKey);
+      if (!def) return;
+      const dataKey = def.dataKey;
+      const data = dataKey ? this.summary[dataKey] : this.summary;
+      ChartRegistry.render(chartKey, data);
+    } catch (e) {
+      console.error(`渲染图表 ${chartKey} 失败:`, e);
+    }
+  },
+
+  renderAllCharts() {
+    const allKeys = [
+      ...ChartGroups.left.charts,
+      "trend",
+      ...ChartGroups.right.charts,
+    ];
+    allKeys.forEach((key) => this.renderChart(key));
+  },
+
   render() {
     try {
       if (!this.summary) {
@@ -484,17 +588,13 @@ const DashboardApp = {
         return;
       }
       this.renderMarquee();
-      this.renderRoseChart();
-      this.renderRankingChart();
-      this.renderTrendChart();
-      this.renderDurationChart();
-      this.renderResolutionChart();
+      this.renderAllCharts();
       this.renderCaseMarquee();
 
       const activeCharts = [
-        `${this.currentChart}Chart`,
+        `${ChartGroups.left.current}Chart`,
         "trendChart",
-        `${this.currentBottomChart}Chart`,
+        `${ChartGroups.right.current}Chart`,
       ];
 
       requestAnimationFrame(() => {
@@ -548,65 +648,6 @@ const DashboardApp = {
     }
   },
 
-  renderRoseChart() {
-    try {
-      if (!this.summary) return;
-      const chart = ChartManager.get("roseChart");
-      const option = ChartManager.getRoseOption(this.summary.typeTotal);
-      ChartManager.setOption(chart, option, true);
-    } catch (e) {
-      console.error("渲染玫瑰图失败:", e);
-    }
-  },
-
-  renderRankingChart() {
-    try {
-      if (!this.summary) return;
-      const chart = ChartManager.get("rankingChart");
-      const option = ChartManager.getRankingOption(
-        this.summary.districtRanking,
-      );
-      ChartManager.setOption(chart, option, true);
-    } catch (e) {
-      console.error("渲染排行榜失败:", e);
-    }
-  },
-
-  renderTrendChart() {
-    try {
-      if (!this.summary) return;
-      const chart = ChartManager.get("trendChart");
-      const option = ChartManager.getTrendOption(this.summary.monthTotal);
-      ChartManager.setOption(chart, option, true);
-    } catch (e) {
-      console.error("渲染趋势图失败:", e);
-    }
-  },
-
-  renderDurationChart() {
-    try {
-      if (!this.summary) return;
-      const chart = ChartManager.get("durationChart");
-      const option = ChartManager.getDurationOption(this.summary.durationTotal);
-      ChartManager.setOption(chart, option, true);
-    } catch (e) {
-      console.error("渲染时长图失败:", e);
-    }
-  },
-
-  renderResolutionChart() {
-    try {
-      if (!this.summary) return;
-      const chart = ChartManager.get("resolutionChart");
-      const option = ChartManager.getResolutionOption(
-        this.summary.resolutionTotal,
-      );
-      ChartManager.setOption(chart, option, true);
-    } catch (e) {
-      console.error("渲染化解力量效能图失败:", e);
-    }
-  },
-
   renderCaseMarquee() {
     try {
       const track = document.getElementById("caseTrack");
@@ -633,128 +674,6 @@ const DashboardApp = {
     }
   },
 
-  openDrillModal(districtName) {
-    try {
-      if (!this.currentData || !this.currentData.districts) return;
-
-      const districtData = this.currentData.districts.find(
-        (d) => d.name === districtName,
-      );
-      if (!districtData) return;
-
-      const modalTitle = document.getElementById("modalTitle");
-      if (modalTitle) {
-        modalTitle.textContent = `${districtName} - 纠纷化解明细`;
-      }
-
-      this.animateNumber(
-        document.getElementById("summaryTotal"),
-        districtData.total || 0,
-        1500,
-      );
-      this.animateNumber(
-        document.getElementById("summaryResolved"),
-        districtData.resolved || 0,
-        1500,
-      );
-      this.animateNumber(
-        document.getElementById("summaryRate"),
-        districtData.resolveRate || 0,
-        1200,
-        1,
-      );
-      this.animateNumber(
-        document.getElementById("summaryDuration"),
-        districtData.avgDuration || 0,
-        1200,
-        1,
-      );
-
-      setTimeout(() => {
-        try {
-          const typeChart = ChartManager.init("drillTypeChart");
-          const trendChart = ChartManager.init("drillTrendChart");
-
-          if (typeChart) {
-            ChartManager.setOption(
-              typeChart,
-              ChartManager.getDrillTypeOption(districtData.typeStats),
-              true,
-            );
-          }
-          if (trendChart) {
-            ChartManager.setOption(
-              trendChart,
-              ChartManager.getDrillTrendOption(districtData.monthStats),
-              true,
-            );
-          }
-        } catch (err) {
-          console.error("初始化下钻图表失败:", err);
-        }
-      }, 100);
-
-      this.renderCaseList(districtData.cases);
-
-      const drillModal = document.getElementById("drillModal");
-      if (drillModal) {
-        drillModal.classList.add("active");
-      }
-    } catch (e) {
-      console.error("打开下钻弹窗失败:", e);
-    }
-  },
-
-  closeDrillModal() {
-    try {
-      const drillModal = document.getElementById("drillModal");
-      if (drillModal) {
-        drillModal.classList.remove("active");
-      }
-
-      ChartManager.dispose("drillTypeChart");
-      ChartManager.dispose("drillTrendChart");
-    } catch (e) {
-      console.error("关闭下钻弹窗失败:", e);
-    }
-  },
-
-  renderCaseList(cases) {
-    try {
-      const listBody = document.getElementById("listBody");
-      if (!listBody) return;
-
-      const safeCases = Array.isArray(cases) ? cases : [];
-      const recentCases = safeCases.slice(0, 20);
-
-      let html = "";
-      recentCases.forEach((c) => {
-        if (!c) return;
-        const statusClass =
-          c.status === "已化解"
-            ? "status-resolved"
-            : c.status === "处理中"
-              ? "status-processing"
-              : "status-pending";
-
-        html += `
-                <div class="list-row">
-                    <span>${c.id || ""}</span>
-                    <span>${c.type || ""}</span>
-                    <span>${c.acceptDate || ""}</span>
-                    <span>${c.finishDate || ""}</span>
-                    <span class="${statusClass}">${c.status || ""}</span>
-                    <span>${c.person || ""}</span>
-                </div>
-            `;
-      });
-
-      listBody.innerHTML = html;
-    } catch (e) {
-      console.error("渲染案例列表失败:", e);
-    }
-  },
-
   regenerateData() {
     try {
       this.allData = DataGenerator.generateAll();
@@ -763,6 +682,44 @@ const DashboardApp = {
     } catch (e) {
       console.error("重新生成数据失败:", e);
     }
+  },
+
+  renderRoseChart() {
+    this.renderChart("rose");
+  },
+  renderRankingChart() {
+    this.renderChart("ranking");
+  },
+  renderTrendChart() {
+    this.renderChart("trend");
+  },
+  renderDurationChart() {
+    this.renderChart("duration");
+  },
+  renderResolutionChart() {
+    this.renderChart("resolution");
+  },
+
+  switchLeftChart(chartName) {
+    InteractionManager.switchChart("left", chartName);
+  },
+  switchRightChart(chartName) {
+    InteractionManager.switchChart("right", chartName);
+  },
+  startCarousel() {
+    InteractionManager.startCarousel();
+  },
+  resetCarousel() {
+    InteractionManager.resetCarousel();
+  },
+  openDrillModal(districtName) {
+    DrillModalManager.open(districtName);
+  },
+  closeDrillModal() {
+    DrillModalManager.close();
+  },
+  renderCaseList(cases) {
+    DrillModalManager.renderCaseList(cases);
   },
 };
 
