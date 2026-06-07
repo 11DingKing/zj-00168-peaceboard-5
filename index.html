@@ -31,6 +31,12 @@
                 <div class="header-subtitle">COMPREHENSIVE GOVERNANCE CENTER DASHBOARD</div>
             </div>
             <div class="header-controls">
+                <div class="district-switch">
+                    <label class="district-label">区域筛选</label>
+                    <select class="district-select" id="districtSelect">
+                        <option value="all">全市</option>
+                    </select>
+                </div>
                 <div class="time-switch">
                     <button class="time-btn active" data-period="year">近一年</button>
                     <button class="time-btn" data-period="month">近一月</button>
@@ -92,10 +98,15 @@
                 </div>
                 <div class="panel">
                     <div class="panel-header">
-                        <h3>事项办结时长分布</h3>
+                        <h3>多元化解力量效能</h3>
+                        <div class="panel-switch">
+                            <span class="switch-dot active" data-chart="duration"></span>
+                            <span class="switch-dot" data-chart="resolution"></span>
+                        </div>
                     </div>
                     <div class="panel-body">
                         <div class="chart-container active" id="durationChart"></div>
+                        <div class="chart-container" id="resolutionChart"></div>
                     </div>
                 </div>
             </section>
@@ -166,8 +177,8 @@
         </div>
     </div>
 
-    <script src="js/data-generator.js"></script>
-    <script src="js/charts.js"></script>
-    <script src="js/app.js"></script>
+    <script src="js/data-generator.js?v=2"></script>
+    <script src="js/charts.js?v=2"></script>
+    <script src="js/app.js?v=2"></script>
 </body>
 </html>

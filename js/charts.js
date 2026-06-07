@@ -743,6 +743,210 @@ const ChartManager = {
     };
   },
 
+  getResolutionOption(resolutionData) {
+    const safeResolutionData = resolutionData || {};
+    const methods = DataGenerator.resolutionMethods;
+    const colors = DataGenerator.resolutionMethodColors;
+
+    const totalData = methods.map((m) => safeResolutionData[m]?.total || 0);
+    const resolvedData = methods.map(
+      (m) => safeResolutionData[m]?.resolved || 0,
+    );
+    const rateData = methods.map((m) => {
+      const total = safeResolutionData[m]?.total || 0;
+      const resolved = safeResolutionData[m]?.resolved || 0;
+      return total > 0 ? parseFloat(((resolved / total) * 100).toFixed(1)) : 0;
+    });
+
+    return {
+      ...this.getCommonOption(),
+      tooltip: {
+        trigger: "axis",
+        backgroundColor: "rgba(13, 32, 61, 0.95)",
+        borderColor: this.colors.primary,
+        borderWidth: 1,
+        textStyle: { color: this.colors.text },
+        axisPointer: {
+          type: "shadow",
+          shadowStyle: {
+            color: "rgba(255, 146, 60, 0.1)",
+          },
+        },
+      },
+      legend: {
+        data: ["承办量", "化解量", "化解成功率"],
+        top: 5,
+        right: 20,
+        textStyle: {
+          color: this.colors.textSecondary,
+          fontSize: 12,
+        },
+        itemWidth: 16,
+        itemHeight: 8,
+      },
+      grid: {
+        left: 60,
+        right: 60,
+        top: 50,
+        bottom: 30,
+      },
+      xAxis: {
+        type: "category",
+        data: methods,
+        axisLine: {
+          lineStyle: {
+            color: "rgba(255, 146, 60, 0.3)",
+          },
+        },
+        axisTick: { show: false },
+        axisLabel: {
+          color: this.colors.textMuted,
+          fontSize: 11,
+        },
+      },
+      yAxis: [
+        {
+          type: "value",
+          name: "件数",
+          nameTextStyle: {
+            color: this.colors.textMuted,
+            fontSize: 11,
+          },
+          axisLine: { show: false },
+          axisTick: { show: false },
+          axisLabel: {
+            color: this.colors.textMuted,
+            fontSize: 11,
+          },
+          splitLine: {
+            lineStyle: {
+              color: "rgba(255, 255, 255, 0.05)",
+              type: "dashed",
+            },
+          },
+        },
+        {
+          type: "value",
+          name: "成功率(%)",
+          nameTextStyle: {
+            color: this.colors.textMuted,
+            fontSize: 11,
+          },
+          min: 0,
+          max: 100,
+          axisLine: { show: false },
+          axisTick: { show: false },
+          axisLabel: {
+            color: this.colors.textMuted,
+            fontSize: 11,
+            formatter: "{value}%",
+          },
+          splitLine: { show: false },
+        },
+      ],
+      series: [
+        {
+          name: "承办量",
+          type: "bar",
+          data: totalData,
+          barWidth: 16,
+          itemStyle: {
+            borderRadius: [4, 4, 0, 0],
+            color: (params) => ({
+              type: "linear",
+              x: 0,
+              y: 0,
+              x2: 0,
+              y2: 1,
+              colorStops: [
+                { offset: 0, color: colors[params.dataIndex] },
+                {
+                  offset: 1,
+                  color: this.adjustColor(colors[params.dataIndex], -50),
+                },
+              ],
+            }),
+          },
+          label: {
+            show: true,
+            position: "top",
+            color: this.colors.primaryLight,
+            fontSize: 11,
+            formatter: "{c}",
+          },
+        },
+        {
+          name: "化解量",
+          type: "bar",
+          data: resolvedData,
+          barWidth: 16,
+          itemStyle: {
+            borderRadius: [4, 4, 0, 0],
+            color: (params) => ({
+              type: "linear",
+              x: 0,
+              y: 0,
+              x2: 0,
+              y2: 1,
+              colorStops: [
+                {
+                  offset: 0,
+                  color: this.adjustColor(colors[params.dataIndex], 30),
+                },
+                { offset: 1, color: colors[params.dataIndex] },
+              ],
+            }),
+          },
+          label: {
+            show: true,
+            position: "top",
+            color: this.colors.accentGreen,
+            fontSize: 11,
+            formatter: "{c}",
+          },
+        },
+        {
+          name: "化解成功率",
+          type: "line",
+          yAxisIndex: 1,
+          data: rateData,
+          smooth: true,
+          symbol: "circle",
+          symbolSize: 8,
+          lineStyle: {
+            color: this.colors.primary,
+            width: 2,
+          },
+          itemStyle: {
+            color: this.colors.primary,
+            borderColor: this.colors.primary,
+            borderWidth: 2,
+          },
+          areaStyle: {
+            color: {
+              type: "linear",
+              x: 0,
+              y: 0,
+              x2: 0,
+              y2: 1,
+              colorStops: [
+                { offset: 0, color: "rgba(255, 146, 60, 0.2)" },
+                { offset: 1, color: "rgba(255, 146, 60, 0)" },
+              ],
+            },
+          },
+          label: {
+            show: true,
+            position: "top",
+            color: this.colors.primary,
+            fontSize: 11,
+            formatter: "{c}%",
+          },
+        },
+      ],
+    };
+  },
+
   adjustColor(color, amount) {
     const hex = color.replace("#", "");
     const r = Math.max(

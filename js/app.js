@@ -1,11 +1,13 @@
 const DashboardApp = {
   STORAGE_KEY: "peaceboard_data",
   currentPeriod: "year",
+  currentDistrict: "all",
   allData: null,
   currentData: null,
   summary: null,
   carouselTimer: null,
   currentChart: "rose",
+  currentBottomChart: "duration",
   initAttempts: 0,
   maxInitAttempts: 50,
 
@@ -32,6 +34,7 @@ const DashboardApp = {
     try {
       this.initCharts();
       this.duplicateMarqueeItems();
+      this.populateDistrictSelect();
       this.loadData();
       this.bindEvents();
       this.startTimeUpdate();
@@ -101,6 +104,7 @@ const DashboardApp = {
         this.allData = DataGenerator.generateAll();
       }
 
+      this.populateDistrictSelect();
       this.switchPeriod(this.currentPeriod);
     } catch (e) {
       console.error("数据加载完全失败，使用紧急数据:", e);
@@ -129,10 +133,57 @@ const DashboardApp = {
         this.allData = DataGenerator.generateAll();
       }
       this.currentData = this.allData[period];
-      this.summary = DataGenerator.generateSummary(this.currentData);
+      this.updateSummary();
       this.render();
     } catch (e) {
       console.error("切换周期失败:", e);
+    }
+  },
+
+  switchDistrict(district) {
+    try {
+      this.currentDistrict = district;
+      this.updateSummary();
+      this.render();
+    } catch (e) {
+      console.error("切换区县失败:", e);
+    }
+  },
+
+  updateSummary() {
+    try {
+      if (!this.currentData) return;
+      if (this.currentDistrict === "all") {
+        this.summary = DataGenerator.generateSummary(this.currentData);
+      } else {
+        this.summary = DataGenerator.generateSummaryForDistrict(
+          this.currentData,
+          this.currentDistrict,
+        );
+      }
+    } catch (e) {
+      console.error("更新汇总数据失败:", e);
+    }
+  },
+
+  populateDistrictSelect() {
+    try {
+      const select = document.getElementById("districtSelect");
+      if (!select) return;
+
+      const currentValue = select.value;
+      select.innerHTML = '<option value="all">全市</option>';
+
+      DataGenerator.districts.forEach((district) => {
+        const option = document.createElement("option");
+        option.value = district;
+        option.textContent = district;
+        select.appendChild(option);
+      });
+
+      select.value = currentValue || "all";
+    } catch (e) {
+      console.error("填充区县下拉框失败:", e);
     }
   },
 
@@ -142,6 +193,7 @@ const DashboardApp = {
       ChartManager.init("rankingChart");
       ChartManager.init("trendChart");
       ChartManager.init("durationChart");
+      ChartManager.init("resolutionChart");
     } catch (e) {
       console.error("初始化图表失败:", e);
     }
@@ -149,6 +201,17 @@ const DashboardApp = {
 
   bindEvents() {
     try {
+      const districtSelect = document.getElementById("districtSelect");
+      if (districtSelect) {
+        districtSelect.addEventListener("change", (e) => {
+          try {
+            this.switchDistrict(e.target.value);
+          } catch (err) {
+            console.error("区县切换事件失败:", err);
+          }
+        });
+      }
+
       document.querySelectorAll(".time-btn").forEach((btn) => {
         btn.addEventListener("click", (e) => {
           try {
@@ -163,14 +226,26 @@ const DashboardApp = {
         });
       });
 
-      document.querySelectorAll(".switch-dot").forEach((dot) => {
+      document.querySelectorAll(".main-left .switch-dot").forEach((dot) => {
         dot.addEventListener("click", (e) => {
           try {
             const chart = e.target.dataset.chart;
-            this.switchChart(chart);
+            this.switchLeftChart(chart);
             this.resetCarousel();
           } catch (err) {
-            console.error("图表切换按钮点击事件失败:", err);
+            console.error("左侧图表切换按钮点击事件失败:", err);
+          }
+        });
+      });
+
+      document.querySelectorAll(".main-right .switch-dot").forEach((dot) => {
+        dot.addEventListener("click", (e) => {
+          try {
+            const chart = e.target.dataset.chart;
+            this.switchRightChart(chart);
+            this.resetCarousel();
+          } catch (err) {
+            console.error("右侧图表切换按钮点击事件失败:", err);
           }
         });
       });
@@ -249,8 +324,11 @@ const DashboardApp = {
       }
       this.carouselTimer = setInterval(() => {
         try {
-          const next = this.currentChart === "rose" ? "ranking" : "rose";
-          this.switchChart(next);
+          const leftNext = this.currentChart === "rose" ? "ranking" : "rose";
+          const rightNext =
+            this.currentBottomChart === "duration" ? "resolution" : "duration";
+          this.switchLeftChart(leftNext);
+          this.switchRightChart(rightNext);
         } catch (err) {
           console.error("轮播切换失败:", err);
         }
@@ -272,7 +350,7 @@ const DashboardApp = {
     }
   },
 
-  switchChart(chartName) {
+  switchLeftChart(chartName) {
     try {
       this.currentChart = chartName;
 
@@ -284,7 +362,7 @@ const DashboardApp = {
       if (rankingChart) rankingChart.classList.remove("active");
       if (targetChart) targetChart.classList.add("active");
 
-      document.querySelectorAll(".switch-dot").forEach((dot) => {
+      document.querySelectorAll(".main-left .switch-dot").forEach((dot) => {
         dot.classList.toggle("active", dot.dataset.chart === chartName);
       });
 
@@ -293,7 +371,32 @@ const DashboardApp = {
         chart.resize();
       }
     } catch (e) {
-      console.error("切换图表失败:", e);
+      console.error("切换左侧图表失败:", e);
+    }
+  },
+
+  switchRightChart(chartName) {
+    try {
+      this.currentBottomChart = chartName;
+
+      const durationChart = document.getElementById("durationChart");
+      const resolutionChart = document.getElementById("resolutionChart");
+      const targetChart = document.getElementById(`${chartName}Chart`);
+
+      if (durationChart) durationChart.classList.remove("active");
+      if (resolutionChart) resolutionChart.classList.remove("active");
+      if (targetChart) targetChart.classList.add("active");
+
+      document.querySelectorAll(".main-right .switch-dot").forEach((dot) => {
+        dot.classList.toggle("active", dot.dataset.chart === chartName);
+      });
+
+      const chart = ChartManager.get(`${chartName}Chart`);
+      if (chart && chart.resize) {
+        chart.resize();
+      }
+    } catch (e) {
+      console.error("切换右侧图表失败:", e);
     }
   },
 
@@ -366,6 +469,7 @@ const DashboardApp = {
       this.renderRankingChart();
       this.renderTrendChart();
       this.renderDurationChart();
+      this.renderResolutionChart();
       this.renderCaseMarquee();
       setTimeout(() => {
         ChartManager.resizeAll();
@@ -456,6 +560,19 @@ const DashboardApp = {
       ChartManager.setOption(chart, option, true);
     } catch (e) {
       console.error("渲染时长图失败:", e);
+    }
+  },
+
+  renderResolutionChart() {
+    try {
+      if (!this.summary) return;
+      const chart = ChartManager.get("resolutionChart");
+      const option = ChartManager.getResolutionOption(
+        this.summary.resolutionTotal,
+      );
+      ChartManager.setOption(chart, option, true);
+    } catch (e) {
+      console.error("渲染化解力量效能图失败:", e);
     }
   },
 

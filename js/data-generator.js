@@ -16,6 +16,10 @@ const DataGenerator = {
 
   caseTypeColors: ["#ff923c", "#4da6ff", "#52c41a", "#13c2c2", "#9254de"],
 
+  resolutionMethods: ["人民调解", "法律援助", "心理疏导", "跨部门协同"],
+
+  resolutionMethodColors: ["#ff923c", "#4da6ff", "#52c41a", "#9254de"],
+
   statuses: ["已化解", "处理中", "待受理"],
 
   persons: [
@@ -155,6 +159,9 @@ const DataGenerator = {
       );
       const type = template.type || this.pick(this.caseTypes);
       const crossDept = Math.random() > 0.7;
+      const resolutionMethod = crossDept
+        ? "跨部门协同"
+        : this.pick(this.resolutionMethods.filter((m) => m !== "跨部门协同"));
 
       cases.push({
         id: `ZZ${district.substr(0, 2)}${String(i + 1).padStart(5, "0")}`,
@@ -170,6 +177,7 @@ const DataGenerator = {
               : 0,
         person: this.pick(this.persons),
         crossDept: crossDept,
+        resolutionMethod: resolutionMethod,
         description: template.text,
         district: district,
         satisfaction: isResolved ? this.random(85, 100) : 0,
@@ -207,6 +215,11 @@ const DataGenerator = {
         "30天以上": 0,
       };
 
+      const resolutionStats = {};
+      this.resolutionMethods.forEach((m) => {
+        resolutionStats[m] = { total: 0, resolved: 0 };
+      });
+
       let resolved = 0;
       let crossDeptCount = 0;
       let totalSatisfaction = 0;
@@ -216,6 +229,13 @@ const DataGenerator = {
 
       cases.forEach((c) => {
         typeStats[c.type]++;
+
+        if (resolutionStats[c.resolutionMethod]) {
+          resolutionStats[c.resolutionMethod].total++;
+          if (c.status === "已化解") {
+            resolutionStats[c.resolutionMethod].resolved++;
+          }
+        }
 
         if (c.status === "已化解") {
           resolved++;
@@ -270,6 +290,7 @@ const DataGenerator = {
         typeStats: typeStats,
         monthStats: monthStats,
         durationStats: durationStats,
+        resolutionStats: resolutionStats,
         cases: cases,
       };
     });
@@ -304,6 +325,11 @@ const DataGenerator = {
       "30天以上": 0,
     };
 
+    const resolutionTotal = {};
+    this.resolutionMethods.forEach((m) => {
+      resolutionTotal[m] = { total: 0, resolved: 0 };
+    });
+
     data.districts.forEach((d) => {
       total += d.total;
       resolved += d.resolved;
@@ -323,6 +349,13 @@ const DataGenerator = {
       Object.keys(durationTotal).forEach((k) => {
         durationTotal[k] += d.durationStats[k];
       });
+
+      this.resolutionMethods.forEach((m) => {
+        if (d.resolutionStats && d.resolutionStats[m]) {
+          resolutionTotal[m].total += d.resolutionStats[m].total;
+          resolutionTotal[m].resolved += d.resolutionStats[m].resolved;
+        }
+      });
     });
 
     return {
@@ -333,6 +366,29 @@ const DataGenerator = {
       typeTotal: typeTotal,
       monthTotal: monthTotal,
       durationTotal: durationTotal,
+      resolutionTotal: resolutionTotal,
+      districtRanking: [...data.districts].sort(
+        (a, b) => b.resolved - a.resolved,
+      ),
+    };
+  },
+
+  generateSummaryForDistrict(data, districtName) {
+    const self = this;
+    const districtData = data.districts.find((d) => d.name === districtName);
+    if (!districtData) {
+      return this.generateSummary(data);
+    }
+
+    return {
+      totalCases: districtData.total,
+      resolveRate: districtData.resolveRate,
+      crossDept: districtData.crossDept,
+      satisfaction: districtData.satisfaction,
+      typeTotal: districtData.typeStats,
+      monthTotal: districtData.monthStats,
+      durationTotal: districtData.durationStats,
+      resolutionTotal: districtData.resolutionStats,
       districtRanking: [...data.districts].sort(
         (a, b) => b.resolved - a.resolved,
       ),
